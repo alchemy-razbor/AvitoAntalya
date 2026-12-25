@@ -31,7 +31,7 @@ const DEFAULT_FILTERS: FilterState = {
   max_price: '',
   risk_level: 'all',
   hide_high_risk: false,
-  only_with_photo: false,
+  only_with_photo: true,
   sort: 'newest',
 };
 

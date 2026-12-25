@@ -50,18 +50,23 @@ def build_snapshot_files(out_dir: Path, limit: Optional[int] = None) -> Dict[str
 
     with db_session() as conn:
         cat_rows = conn.execute(
-            "SELECT category, COUNT(*) AS cnt FROM listings WHERE is_ad_relevant = 1 GROUP BY category"
+            """
+            SELECT category, COUNT(*) AS cnt
+            FROM listings
+            WHERE is_ad_relevant = 1 AND photos IS NOT NULL AND photos != '[]'
+            GROUP BY category
+            """
         ).fetchall()
         cat_counts = {r["category"]: r["cnt"] for r in cat_rows}
 
         total_listings = conn.execute(
-            "SELECT COUNT(*) AS cnt FROM listings WHERE is_ad_relevant = 1"
+            "SELECT COUNT(*) AS cnt FROM listings WHERE is_ad_relevant = 1 AND photos IS NOT NULL AND photos != '[]'"
         ).fetchone()["cnt"]
         high_risk = conn.execute(
-            "SELECT COUNT(*) AS cnt FROM listings WHERE is_ad_relevant = 1 AND risk_level = 'high'"
+            "SELECT COUNT(*) AS cnt FROM listings WHERE is_ad_relevant = 1 AND photos IS NOT NULL AND photos != '[]' AND risk_level = 'high'"
         ).fetchone()["cnt"]
         medium_risk = conn.execute(
-            "SELECT COUNT(*) AS cnt FROM listings WHERE is_ad_relevant = 1 AND risk_level = 'medium'"
+            "SELECT COUNT(*) AS cnt FROM listings WHERE is_ad_relevant = 1 AND photos IS NOT NULL AND photos != '[]' AND risk_level = 'medium'"
         ).fetchone()["cnt"]
         sellers_total = conn.execute("SELECT COUNT(*) AS cnt FROM sellers").fetchone()["cnt"]
         sellers_changed = conn.execute(
@@ -75,7 +80,7 @@ def build_snapshot_files(out_dir: Path, limit: Optional[int] = None) -> Dict[str
             """
             SELECT *
             FROM listings
-            WHERE is_ad_relevant = 1
+            WHERE is_ad_relevant = 1 AND photos IS NOT NULL AND photos != '[]'
             ORDER BY posted_at DESC
             LIMIT ?
             """,
@@ -134,6 +139,8 @@ def build_snapshot_files(out_dir: Path, limit: Optional[int] = None) -> Dict[str
                         exported_photos += 1
             elif isinstance(p, str) and (p.startswith("http://") or p.startswith("https://")):
                 new_photos.append(p)
+        if not new_photos:
+            continue
         item["photos"] = new_photos
         exported_items.append(item)
 

@@ -257,6 +257,9 @@ async def process_and_save_post(post: RawTelegramPost) -> bool:
     Classifies a post via Gemma 4 31B (or heuristic fallback), records seller snapshot,
     evaluates anti-fraud risk, and persists to SQLite. Returns True if newly inserted.
     """
+    if not post.local_photos and not post.photo_urls:
+        return False
+
     with db_session() as conn:
         exists = conn.execute(
             "SELECT id FROM listings WHERE channel = ? AND message_id = ?",
