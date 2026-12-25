@@ -7,6 +7,7 @@ import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+import httpx
 from PIL import Image
 
 from .ai import resolve_ai_provider
@@ -226,16 +227,45 @@ def publish_snapshot_to_github(force: bool = False) -> Dict[str, Any]:
             return {"status": "error", "error": stderr[:300]}
 
     _last_publish_ts = now
+    dispatch_status = _trigger_pages_workflow()
     logger.info(
-        "Published snapshot to %s@%s: %d listings, %d photos",
+        "Published snapshot to %s@%s: %d listings, %d photos (workflow_dispatch=%s)",
         settings.github_repo,
         branch,
         meta["listings"],
         meta["photos"],
+        dispatch_status,
     )
     return {
         "status": "ok",
         "repo": settings.github_repo,
         "branch": branch,
+        "workflow_dispatch": dispatch_status,
         **meta,
     }
+
+
+def _trigger_pages_workflow() -> str:
+    """
+    Triggers GitHub Actions `deploy-pages.yml` on branch `main` so GitHub Pages
+    rebuilds with the freshly pushed `data` branch.
+    Requires `Actions: Read and write` permission on GITHUB_TOKEN.
+    """
+    if not settings.github_token or not settings.github_repo:
+        return "skipped"
+    url = f"https://api.github.com/repos/{settings.github_repo}/actions/workflows/deploy-pages.yml/dispatches"
+    headers = {
+        "Authorization": f"Bearer {settings.github_token}",
+        "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+    }
+    try:
+        with httpx.Client(timeout=10) as client:
+            resp = client.post(url, headers=headers, json={"ref": "main"})
+        if resp.status_code in (200, 201, 204):
+            return "triggered"
+        logger.warning("GitHub workflow_dispatch returned HTTP %s: %s", resp.status_code, resp.text[:200])
+        return f"http_{resp.status_code}"
+    except Exception as exc:
+        logger.warning("GitHub workflow_dispatch failed: %s", exc)
+        return "error"
