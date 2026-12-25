@@ -2,7 +2,7 @@ name: Deploy Mini App to GitHub Pages
 
 on:
   push:
-    branches: [main]
+    branches: [main, data]
   workflow_dispatch:
 
 permissions:
@@ -17,22 +17,38 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: frontend
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout app code (main)
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
       - uses: actions/setup-node@v4
         with:
           node-version: 20
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - run: npm install
+
+      - name: Install dependencies
+        working-directory: frontend
+        run: npm install
+
       - name: Build Mini App
+        working-directory: frontend
         env:
-          # Задайте секрет/переменную репозитория VITE_API_URL с HTTPS-адресом вашего Docker-бэкенда
           VITE_API_URL: ${{ vars.VITE_API_URL || secrets.VITE_API_URL }}
         run: npm run build
+
+      - name: Fetch static data snapshot (branch `data`) if present
+        continue-on-error: true
+        uses: actions/checkout@v4
+        with:
+          ref: data
+          path: frontend/dist/data
+
+      - name: Clean .git inside dist/data
+        run: rm -rf frontend/dist/data/.git
+
       - uses: actions/upload-pages-artifact@v3
         with:
           path: frontend/dist

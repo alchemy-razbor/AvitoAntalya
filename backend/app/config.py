@@ -55,6 +55,14 @@ class Settings(BaseSettings):
     fraud_webhook_url: str = ""
     fraud_webhook_token: str = ""
 
+    # GitHub Pages static snapshot publishing (no open ports / tunnels required!)
+    github_token: str = ""
+    github_repo: str = "alchemy-razbor/AvitoAntalya"
+    github_data_branch: str = "data"
+    github_export_limit: int = 250
+    github_publish_on_sync: bool = True
+    github_min_publish_interval_seconds: int = 180
+
     @property
     def cors_origins(self) -> List[str]:
         raw = (self.allowed_origins or "*").strip()

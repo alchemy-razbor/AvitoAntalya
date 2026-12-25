@@ -14,6 +14,7 @@ from .categories import ANTALYA_AREAS, CATEGORIES, CURRENCIES
 from .config import settings
 from .database import db_session, init_db, serialize_listing, serialize_seller
 from .parser import resolve_parser_mode, sync_channel
+from .publisher import publish_snapshot_to_github
 from .seed import seed_demo_data_if_empty
 
 logging.basicConfig(
@@ -32,6 +33,14 @@ async def _background_sync_loop() -> None:
             logger.info("Running background channel sync for @%s", settings.telegram_channel)
             result = await sync_channel()
             logger.info("Sync result: %s", result)
+            if (
+                settings.github_publish_on_sync
+                and settings.github_token
+                and result.get("status") == "ok"
+                and int(result.get("inserted") or 0) > 0
+            ):
+                pub_result = await asyncio.to_thread(publish_snapshot_to_github, False)
+                logger.info("GitHub publish result: %s", pub_result)
         except Exception as exc:
             logger.exception("Background sync error: %s", exc)
         await asyncio.sleep(max(60, settings.sync_interval_seconds))
@@ -313,6 +322,16 @@ async def trigger_sync(
     if settings.admin_token and x_admin_token != settings.admin_token:
         raise HTTPException(status_code=401, detail="Invalid or missing X-Admin-Token")
     return await sync_channel(limit=limit)
+
+
+@app.post("/api/publish")
+async def trigger_publish(
+    force: bool = Query(default=True),
+    x_admin_token: Optional[str] = Header(default=None),
+) -> Dict[str, Any]:
+    if settings.admin_token and x_admin_token != settings.admin_token:
+        raise HTTPException(status_code=401, detail="Invalid or missing X-Admin-Token")
+    return await asyncio.to_thread(publish_snapshot_to_github, force)
 
 
 @app.get("/api/media/{filename}")
