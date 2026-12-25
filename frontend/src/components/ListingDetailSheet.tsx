@@ -1,5 +1,6 @@
 import {
   AlertTriangle,
+  ArrowLeft,
   ExternalLink,
   Heart,
   History,
@@ -11,7 +12,7 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { resolvePhotoUrl } from '../api';
 import type { Listing } from '../types';
 import { formatDateShort, formatPrice, formatRelativeTime, openTelegramLink } from '../utils';
@@ -36,6 +37,22 @@ export function ListingDetailSheet({
   const seller = listing.seller;
   const history = seller?.history || [];
 
+  // Show native Telegram BackButton & support Escape key
+  useEffect(() => {
+    const bb = window.Telegram?.WebApp?.BackButton;
+    bb?.show();
+    bb?.onClick(onClose);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      bb?.offClick(onClose);
+      bb?.hide();
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [onClose]);
+
   const riskBoxClass =
     listing.risk_level === 'high'
       ? 'border-red-200 bg-red-50 text-red-900'
@@ -46,21 +63,36 @@ export function ListingDetailSheet({
   const contactUsername = listing.contact_username || seller?.username;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-[2px] sm:items-center">
-      <div className="relative flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl">
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-[2px] sm:items-center"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="relative flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl"
+      >
         {/* Top Floating Controls */}
+        <button
+          type="button"
+          onClick={onClose}
+          className="absolute left-3 top-3 z-20 inline-flex h-9 items-center gap-1 rounded-full bg-white/95 px-3 text-sm font-semibold text-slate-800 shadow-md backdrop-blur transition active:scale-95"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Назад
+        </button>
         <div className="absolute right-3 top-3 z-20 flex gap-2">
           <button
             type="button"
             onClick={() => onToggleFavorite(listing.id)}
-            className="flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-slate-700 shadow-md backdrop-blur"
+            className="flex h-9 w-9 items-center justify-center rounded-full bg-white/95 text-slate-700 shadow-md backdrop-blur"
           >
             <Heart className={`h-5 w-5 ${isFavorite ? 'fill-rose-500 text-rose-500' : ''}`} />
           </button>
           <button
             type="button"
             onClick={onClose}
-            className="flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-slate-700 shadow-md backdrop-blur"
+            aria-label="Закрыть"
+            className="flex h-9 w-9 items-center justify-center rounded-full bg-white/95 text-slate-700 shadow-md backdrop-blur"
           >
             <X className="h-5 w-5" />
           </button>
@@ -69,7 +101,7 @@ export function ListingDetailSheet({
         {/* Scrollable Content */}
         <div className="flex-1 overflow-y-auto pb-24">
           {/* Photo gallery */}
-          <div className="relative aspect-[4/3] w-full bg-slate-100">
+          <div className="relative aspect-[4/3] w-full shrink-0 bg-slate-100">
             {photos.length > 0 ? (
               <>
                 <img
