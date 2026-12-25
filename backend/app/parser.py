@@ -259,6 +259,9 @@ async def process_and_save_post(post: RawTelegramPost) -> bool:
     """
     if not post.local_photos and not post.photo_urls:
         return False
+    cleaned_text = (post.text or "").strip()
+    if not cleaned_text or cleaned_text.lower() == "фото без описания":
+        return False
 
     with db_session() as conn:
         exists = conn.execute(

@@ -48,25 +48,33 @@ def build_snapshot_files(out_dir: Path, limit: Optional[int] = None) -> Dict[str
     media_out = out_dir / "media"
     media_out.mkdir(parents=True, exist_ok=True)
 
+    valid_where = (
+        "is_ad_relevant = 1 "
+        "AND photos IS NOT NULL AND photos != '[]' "
+        "AND TRIM(COALESCE(description, '')) != '' "
+        "AND LOWER(TRIM(COALESCE(description, ''))) != 'фото без описания' "
+        "AND LOWER(TRIM(COALESCE(title, ''))) != 'фото без описания'"
+    )
+
     with db_session() as conn:
         cat_rows = conn.execute(
-            """
+            f"""
             SELECT category, COUNT(*) AS cnt
             FROM listings
-            WHERE is_ad_relevant = 1 AND photos IS NOT NULL AND photos != '[]'
+            WHERE {valid_where}
             GROUP BY category
             """
         ).fetchall()
         cat_counts = {r["category"]: r["cnt"] for r in cat_rows}
 
         total_listings = conn.execute(
-            "SELECT COUNT(*) AS cnt FROM listings WHERE is_ad_relevant = 1 AND photos IS NOT NULL AND photos != '[]'"
+            f"SELECT COUNT(*) AS cnt FROM listings WHERE {valid_where}"
         ).fetchone()["cnt"]
         high_risk = conn.execute(
-            "SELECT COUNT(*) AS cnt FROM listings WHERE is_ad_relevant = 1 AND photos IS NOT NULL AND photos != '[]' AND risk_level = 'high'"
+            f"SELECT COUNT(*) AS cnt FROM listings WHERE {valid_where} AND risk_level = 'high'"
         ).fetchone()["cnt"]
         medium_risk = conn.execute(
-            "SELECT COUNT(*) AS cnt FROM listings WHERE is_ad_relevant = 1 AND photos IS NOT NULL AND photos != '[]' AND risk_level = 'medium'"
+            f"SELECT COUNT(*) AS cnt FROM listings WHERE {valid_where} AND risk_level = 'medium'"
         ).fetchone()["cnt"]
         sellers_total = conn.execute("SELECT COUNT(*) AS cnt FROM sellers").fetchone()["cnt"]
         sellers_changed = conn.execute(
@@ -77,10 +85,10 @@ def build_snapshot_files(out_dir: Path, limit: Optional[int] = None) -> Dict[str
         ).fetchone()
 
         rows = conn.execute(
-            """
+            f"""
             SELECT *
             FROM listings
-            WHERE is_ad_relevant = 1 AND photos IS NOT NULL AND photos != '[]'
+            WHERE {valid_where}
             ORDER BY posted_at DESC
             LIMIT ?
             """,
